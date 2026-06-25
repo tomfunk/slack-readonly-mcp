@@ -1,25 +1,25 @@
 # slack-readonly-mcp
 
-A self-hosted, **read-only** Slack MCP server for Claude Code.
+A self-hosted, **read-only** Slack MCP server for Claude Code (and any MCP client).
 
 ## Why this exists
 
-The official/hosted Slack MCP connector routes Slack message content through a
-third-party hosted MCP layer that sits **outside** your Anthropic BAA / ZDR
-boundary. This server avoids that hop entirely:
+Hosted Slack MCP connectors route your Slack message content through a
+third-party hosted MCP layer. If you care about where that data goes, that hop
+sits outside your control. This server avoids it:
 
-- It runs **locally** as a stdio subprocess that Claude Code launches.
+- It runs **locally** as a stdio subprocess that the MCP client launches.
 - It calls the **Slack Web API directly** with your own token.
-- Tool results flow only into Claude Code's context → your existing
-  HIPAA/ZDR-covered Claude endpoint.
+- Tool results flow only into your MCP client's context → whatever model
+  endpoint you've configured (e.g. an org with zero data retention).
 
-So the full path is: your machine → Slack API → Claude Code → your covered
-Anthropic org. No uncovered intermediary. HIPAA/ZDR posture is governed by the
-Claude endpoint Claude Code authenticates to — this server doesn't change it,
-it only adds tools.
+So the full path is: your machine → Slack API → your MCP client → your model
+endpoint. No third-party MCP intermediary. Data-retention guarantees are a
+property of the model endpoint you point the client at — this server doesn't
+change them, it only adds tools.
 
-> **Note:** PHI that lands *in Slack* is governed by your **Slack** BAA / plan,
-> not by this server. This server only keeps the *Claude* leg compliant.
+> **Note:** Data that lives *in Slack* is governed by your Slack plan, not by
+> this server. This server only governs the path between Slack and your client.
 
 ## Tools (all read-only)
 
@@ -68,7 +68,6 @@ to any private channels you want it to read (`/invite @Claude Read-Only`).
 ### 2. Build
 
 ```sh
-cd /Users/thomas/projects/slack-mcp-hipaa
 npm install
 npm run build
 ```
@@ -78,7 +77,7 @@ npm run build
 ```sh
 claude mcp add slack-readonly \
   --env SLACK_BOT_TOKEN=xoxb-your-token \
-  -- node /Users/thomas/projects/slack-mcp-hipaa/dist/index.js
+  -- node /path/to/slack-readonly-mcp/dist/index.js
 ```
 
 Or, for a project-scoped `.mcp.json` (keep the token in your shell env, not in
@@ -89,7 +88,7 @@ the file — Claude Code expands `${VAR}`):
   "mcpServers": {
     "slack-readonly": {
       "command": "node",
-      "args": ["/Users/thomas/projects/slack-mcp-hipaa/dist/index.js"],
+      "args": ["/path/to/slack-readonly-mcp/dist/index.js"],
       "env": {
         "SLACK_BOT_TOKEN": "${SLACK_BOT_TOKEN}",
         "SLACK_USER_TOKEN": "${SLACK_USER_TOKEN}"
@@ -110,5 +109,9 @@ a clear error.
 
 - All logging goes to stderr; stdout is the JSON-RPC channel.
 - The server fails fast (exit 1) if `SLACK_BOT_TOKEN` is unset.
-- Adding write tools later means adding write scopes + a security review — the
-  read-only split keeps the initial blast radius minimal.
+- Read-only by design. Adding write tools (post/reply/react) means adding write
+  scopes — a deliberately separate, larger-blast-radius change.
+
+## License
+
+MIT
